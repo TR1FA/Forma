@@ -1,0 +1,9 @@
+# Nikad ne objavljivati lične/zdravstvene podatke
+*.json
+!manifest.webmanifest
+*.csv
+*.pdf
+*.jpg
+*.jpeg
+private/
+__pycache__/
