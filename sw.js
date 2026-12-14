@@ -1,5 +1,5 @@
 // Keš za rad bez interneta. Kod svake izmene aplikacije povećaj verziju.
-var CACHE = 'forma-v3';
+var CACHE = 'forma-v4';
 var ASSETS = [
   './',
   'index.html',

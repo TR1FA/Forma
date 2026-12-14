@@ -114,14 +114,17 @@ async function pushTo(uid: string, msg: Rec, subs?: Rec[]): Promise<number> {
 async function steps(sp: URLSearchParams) {
   const t = (sp.get('t') || '').trim();
   const m = /^[a-z0-9]{16,64}$/.test(t) ? (await rest(`members?select=id,name&step_token=eq.${t}`))[0] : null;
-  if (!m) return txt('✗ Nepoznat ključ. U aplikaciji Forma: Podešavanja → Apple Zdravlje → kopiraj novi link.', 403);
+  // greške vraćamo sa statusom 200, da ih Prečice prikažu (inače piše samo „400 Bad Request")
+  if (!m) return txt('✗ Nepoznat ključ. U aplikaciji Forma: Podešavanja → Apple Zdravlje → kopiraj novi link.');
   const L = local();
   let d = (sp.get('d') || '').trim();
   if (/^(juce|jučе|juče|yesterday)$/i.test(d)) d = addDays(L.date, -1);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > L.date) d = L.date;
   const s = parseNum(sp.get('s')), km = parseNum(sp.get('km')), kg = parseNum(sp.get('kg')), kcal = parseNum(sp.get('kcal'));
-  if (s == null && kg == null) return txt('✗ Nema broja koraka (s=…).', 400);
-  if (s != null && (s < 0 || s > 200000)) return txt('✗ Broj koraka nije ispravan.', 400);
+  const raw = (sp.get('s') || '').trim();
+  if (s == null && raw) return txt(`✗ Posle s= nije broj nego tekst „${raw.slice(0, 40)}". Obriši taj tekst i ubaci promenljivu Rounded Number iz trake iznad tastature (plavi balončić sa ikonicom).`);
+  if (s == null && kg == null) return txt('✓ Ključ je ispravan, ali nema broja koraka posle s=.');
+  if (s != null && (s < 0 || s > 200000)) return txt('✗ Broj koraka nije ispravan.');
   const day = await dayData(m.id, d);
   const u = Date.now();
   const patch: RecMap = {};

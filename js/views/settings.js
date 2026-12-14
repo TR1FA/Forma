@@ -207,7 +207,7 @@ export function healthSheet() {
         try {
           const r = await fetch(`${cloud.fnUrl()}?t=${token}`);
           const t = await r.text();
-          toast(r.status === 400 ? '✓ Link radi — prečica može da šalje korake.' : r.status === 403 ? '✗ Ključ ne važi — napravi novi.' : t, 4000);
+          toast(/Ključ je ispravan/.test(t) ? '✓ Link radi — prečica može da šalje korake.' : /Nepoznat ključ/.test(t) ? '✗ Ključ ne važi — napravi novi.' : t, 4000);
         } catch (err) { toast('Nema veze sa serverom.'); }
       }
       if (a === 'new') {
