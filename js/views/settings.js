@@ -181,14 +181,14 @@ export function healthSheet() {
       <h3 class="sub">1. Napravi prečicu „Forma koraci"</h3>
       <ol class="steps-list">
         <li>Otvori <b>Prečice</b> → <b>+</b> (nova prečica) → nazovi je <b>Forma koraci</b>.</li>
-        <li>Dodaj radnju <b>Find Health Samples</b>: <i>Type</i> = <b>Steps</b>, dodaj filter <b>Start Date</b> → <b>is today</b>, a <i>Group By</i> = <b>Day</b>.</li>
-        <li>Dodaj <b>Calculate Statistics</b> → <b>Sum</b> (od „Health Samples").</li>
-        <li>Dodaj <b>Round Number</b> → <i>Ones Place</i>.</li>
-        <li>Dodaj radnju <b>Text</b>: nalepi kopirani link, pa odmah iza <b>s=</b> ubaci promenljivu <b>Rounded Number</b> (dodir na <i>Variables</i> iznad tastature).</li>
-        <li>Dodaj <b>Get Contents of URL</b> — za URL izaberi <b>Text</b> iz prethodnog koraka.</li>
-        <li>Opciono: <b>Show Notification</b> sa <i>Contents of URL</i> — pisaće npr. „👣 6.432 koraka · još 1.568 do cilja".</li>
-        <li>Pokreni prečicu ▶︎. Prvi put iPhone pita za pristup Zdravlju i slanje podataka — dozvoli (<i>Always Allow</i>).</li>
+        <li><b>Find Health Samples</b>: <i>Type is</i> <b>Steps</b>, filter <b>Start Date is today</b>, <i>Group by</i> <b>Day</b>.</li>
+        <li><b>Calculate Statistics</b> → <b>Sum</b> of Health Samples.</li>
+        <li><b>Round</b> → Sum to <b>Integer</b>.</li>
+        <li><b>Get Contents of URL</b> ← ovo šalje korake, bez ove radnje ništa ne stiže! Dodirni plavo polje <i>URL</i>, nalepi link, pa odmah posle <b>s=</b> dodirni <b>Rounded Number</b> u traci iznad tastature (postane plavi „balončić").</li>
+        <li>Opciono <b>Show Notification</b>: obriši tekst i ubaci samo promenljivu <b>Contents of URL</b> — link ovde <b>ne</b> ide.</li>
+        <li>Pokreni ▶︎ i dozvoli pristup Zdravlju i slanje (<i>Always Allow</i>). Stiže obaveštenje „👣 6.432 koraka · …".</li>
       </ol>
+      <div class="codebox">Find Health Samples (Steps, today, Day)<br>↓ Calculate the Sum of Health Samples<br>↓ Round Sum to Integer<br>↓ Get Contents of URL: …forma?t=…&amp;s=[Rounded Number]<br>↓ Show Notification: [Contents of URL]</div>
       <h3 class="sub">2. Neka radi sama</h3>
       <ol class="steps-list">
         <li>Prečice → <b>Automation</b> → <b>+</b> → <b>Time of Day</b> → npr. <b>12:00</b>, <i>Daily</i>.</li>
