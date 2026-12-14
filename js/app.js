@@ -139,11 +139,12 @@ parseHash();
 render();
 cloud.init().then(() => { applyTheme(); render(); }).catch(e => console.warn('cloud', e));
 if ('serviceWorker' in navigator) {
+  const hadSW = !!navigator.serviceWorker.controller; // prvo otvaranje nije „nova verzija"
   navigator.serviceWorker.register('sw.js').then(reg => {
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
       w && w.addEventListener('statechange', () => {
-        if (w.state === 'activated' && navigator.serviceWorker.controller) toast('Nova verzija je spremna — <button class="link" onclick="location.reload()">osveži</button>', 8000);
+        if (w.state === 'activated' && hadSW) toast('Nova verzija je spremna — <button class="link" onclick="location.reload()">osveži</button>', 8000);
       });
     });
   }).catch(() => {});
