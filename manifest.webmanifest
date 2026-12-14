@@ -1,7 +1,7 @@
 {
-  "name": "TR1FA Forma",
-  "short_name": "Forma",
-  "description": "Masa, koraci, kalorije, lekovi i suplementi — lični dnevnik zdravlja.",
+  "name": "ĐokApp",
+  "short_name": "ĐokApp",
+  "description": "Lični dnevnik zdravlja: masa, koraci, kalorije, post, lekovi, san i puls.",
   "lang": "sr-Latn",
   "start_url": "./#/danas",
   "scope": "./",

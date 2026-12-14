@@ -85,7 +85,7 @@ export function render() {
     }
     h += '</section>';
   }
-  h += `<p class="foot-note">${icon('info')} Kalorije su procena: ugrađena baza ima približne vrednosti, a proizvodi iz prodavnice dolaze sa etikete (Open Food Facts). Dnevni cilj računa Forma iz tvoje mase, visine, godina i tempa (Podešavanja).</p>`;
+  h += `<p class="foot-note">${icon('info')} Kalorije su procena: ugrađena baza ima približne vrednosti, a proizvodi iz prodavnice dolaze sa etikete (Open Food Facts). Dnevni cilj računa aplikacija iz tvoje mase, visine, godina i tempa (Podešavanja).</p>`;
   return h;
 }
 const macro = (n, v, g) => `<div class="mac"><small>${n}</small><b>${fmt(v)}<em> / ${fmt(g)} g</em></b>${bar(v / g, 'var(--c-k)', 6)}</div>`;

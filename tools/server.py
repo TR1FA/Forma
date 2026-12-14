@@ -16,7 +16,7 @@ Komande:
   py tools/server.py logs              poslednji zapisi funkcije
   py tools/server.py sql "<upit>"      SQL upit
 """
-import base64, json, os, pathlib, secrets, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request, uuid
+import base64, json, os, pathlib, re, secrets, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request, uuid
 
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -291,12 +291,12 @@ def main():
     elif cmd == 'tick':
         print(http('POST', f'{url}/functions/v1/{FN}', {'type': 'tick'}, {'x-forma-secret': s['push_secret']}))
     elif cmd == 'logs':
-        q = 'select timestamp, event_message from function_logs order by timestamp desc limit 40'
+        q = "select timestamp, event_message from logs where event_message like '%/functions/v1/%' order by timestamp desc limit 40"
         now = time.time()
         iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
-        res = mgmt('GET', f'/projects/{s["ref"]}/analytics/endpoints/logs.all?sql={urllib.parse.quote(q)}&iso_timestamp_start={iso(now - 3600 * 6)}&iso_timestamp_end={iso(now + 60)}')
+        res = mgmt('GET', f'/projects/{s["ref"]}/analytics/endpoints/logs?sql={urllib.parse.quote(q)}&iso_timestamp_start={iso(now - 3600 * 6)}&iso_timestamp_end={iso(now + 60)}')
         for r in reversed(res.get('result', [])):
-            print(time.strftime('%H:%M:%S', time.localtime(int(r['timestamp']) / 1e6)), r['event_message'][:300])
+            print(str(r['timestamp'])[:19], re.sub(r'(t=[0-9a-f]{6})[0-9a-f]+', lambda m: m.group(1) + '…', r['event_message'])[:300])
     elif cmd == 'sql' and len(sys.argv) > 2:
         print(json.dumps(sql(sys.argv[2]), indent=1, ensure_ascii=False, default=str))
     else:

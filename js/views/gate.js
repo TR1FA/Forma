@@ -9,7 +9,7 @@ const logo = `<img class="gate-logo" src="icons/icon-192.png" alt="" width="84" 
 
 export function loginView() {
   const last = localStorage.getItem('forma.lastName') || '';
-  return `<div class="gate">${logo}<h1>TR1FA Forma</h1><p class="muted">Masa · koraci · hrana · lekovi</p>
+  return `<div class="gate">${logo}<h1>ĐokApp</h1><p class="muted">Masa · koraci · hrana · lekovi</p>
     <form class="card" data-form="login">
       <label class="fld"><span>Ime</span><input name="name" autocomplete="username" value="${last}" placeholder="Tvoje ime" required></label>
       <label class="fld"><span>Šifra</span><input type="password" name="pw" autocomplete="current-password" required></label>
@@ -22,7 +22,7 @@ export function loginView() {
 let ob = { sex: 'm', steps: 5000 };
 export function onboardView() {
   const p = C.profile();
-  return `<div class="gate wide">${logo}<h1>Podesimo Formu</h1><p class="muted">Par podataka da Forma izračuna dnevne kalorije, BMI i razdaljinu. Sve možeš kasnije da promeniš u Podešavanjima.</p>
+  return `<div class="gate wide">${logo}<h1>Hajde da podesimo</h1><p class="muted">Par podataka da aplikacija izračuna dnevne kalorije, BMI i razdaljinu. Sve možeš kasnije da promeniš u Podešavanjima.</p>
     <form class="card" data-form="onboard">
       <label class="fld"><span>Ime</span><input name="name" value="${p.name || cloud.member()?.name || ''}" required></label>
       ${seg('sex', [['m', 'Muškarac'], ['z', 'Žena']], ob.sex)}

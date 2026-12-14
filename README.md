@@ -1,8 +1,12 @@
-# TR1FA Forma
+# ĐokApp
 
 Lični dnevnik zdravlja za telefon (PWA): **masa** svakog ponedeljka sa grafikonom i trendom, **koraci** iz Apple Zdravlja
 sa nivoima (5.000 → 15.000), **kalorije** (ugrađena baza namirnica, Open Food Facts, barkod), **lekovi i suplementi**
 (dnevno, određeni dani, po potrebi, zalihe), voda, pritisak, trofeji i podsetnici.
+
+v2.0: dnevne misije sa XP i pojasevima (niz + nedeljna žolja), nedeljna traka sa prstenovima, tajmer posta (12–20 h),
+san i puls u mirovanju (ručno ili iz Zdravlja), slike napretka (samo na telefonu, IndexedDB) i mesečni PDF
+izveštaj za lekara (jsPDF + Noto Sans, OFL).
 
 **Aplikacija:** https://tr1fa.github.io/Forma/ — na iPhone-u: Safari → Podeli → *Dodaj na početni ekran*.
 
@@ -17,8 +21,9 @@ sa nivoima (5.000 → 15.000), **kalorije** (ugrađena baza namirnica, Open Food
 
 ## Koraci iz Apple Zdravlja
 
-Veb aplikacija na iPhone-u ne može sama da čita Zdravlje, pa prečica (Shortcuts) šalje zbir koraka na
-`…/functions/v1/forma?t=<lični ključ>&s=<koraci>` (opciono `&km=`, `&kg=`, `&d=YYYY-MM-DD`).
+Veb aplikacija na iPhone-u ne može sama da čita Zdravlje, pa prečica (Shortcuts) šalje podatke na
+`…/functions/v1/forma?t=<lični ključ>` kao POST JSON `{s, kg, hr, sleep, kcal, km, d}`. Broj se ne stavlja u link:
+iPhone ga piše sa razmakom za hiljade, a link sa razmakom gateway odbija sa „400 Bad Request".
 Uputstvo korak po korak i lični link su u aplikaciji: Podešavanja → Apple Zdravlje.
 
 ## Održavanje

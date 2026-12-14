@@ -48,7 +48,7 @@ export function line(pts, { color = 'var(--c-w)', trend = null, goal = null, goa
 }
 
 // days: [{d, v, goal}] — stubići; puna boja = cilj ispunjen, bleda = nije
-export function bars(days, { color = 'var(--c-s)', h = 190, labels = 'wd', unit = '' } = {}) {
+export function bars(days, { color = 'var(--c-s)', h = 190, labels = 'wd', unit = '', dec = 0 } = {}) {
   const L = 38, R = 8, T = 16, B = 24;
   const max = Math.max(...days.map(d => Math.max(d.v || 0, d.goal || 0)), 1);
   const { b, ticks } = nice(0, max * 1.08, 4);
@@ -70,7 +70,7 @@ export function bars(days, { color = 'var(--c-s)', h = 190, labels = 'wd', unit 
       const t = labels === 'wd' ? DAYS_SHORT[isoWd(d.d)] : dShort(d.d);
       g += `<text class="ax${d.today ? ' now' : ''}" x="${cx}" y="${h - 7}" text-anchor="middle">${t}</text>`;
     }
-    hov.push({ x: +cx.toFixed(1), y: +top.toFixed(1), t: `${d.title || dShort(d.d)} · ${d.v == null ? 'nema podataka' : fmtN(v) + ' ' + unit}${d.goal ? ` · cilj ${fmtN(d.goal)}${ok ? ' ✓' : ''}` : ''}` });
+    hov.push({ x: +cx.toFixed(1), y: +top.toFixed(1), t: `${d.title || dShort(d.d)} · ${d.v == null ? 'nema podataka' : fmtN(v, dec) + ' ' + unit}${d.goal ? ` · cilj ${fmtN(d.goal)}${ok ? ' ✓' : ''}` : ''}` });
   });
   // linija cilja (stepenasto, ako se cilj menjao)
   if (days.some(d => d.goal)) {

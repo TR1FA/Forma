@@ -18,7 +18,7 @@ export const RATES = [
 ];
 export const LEVELS = [5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13500, 15000];
 export const LEVEL_NAMES = ['Početnik', 'Šetač', 'Istraživač', 'Putnik', 'Planinar', '10K šampion', 'Maratonac', 'Čelični', 'Legenda', 'TR1FA'];
-export const REM = { meds: true, medsLate: true, weigh: true, weighAt: '07:30', steps: true, stepsAt: '19:00', weekly: true, weeklyAt: '09:00' };
+export const REM = { meds: true, medsLate: true, weigh: true, weighAt: '07:30', steps: true, stepsAt: '19:00', weekly: true, weeklyAt: '09:00', fast: true };
 const PDEF = { name: '', sex: 'm', born: null, height: null, goal: null, rate: 0.5, activity: 1.375, weighDay: 1 };
 const GDEF = { hist: [], auto: true, water: 2000, kcal: null, evalTo: null };
 const SDEF = { theme: 'auto', stepKcal: false };
@@ -241,6 +241,105 @@ export function weekReport(mon) {
   r.avgSteps = r.sdays ? r.steps / r.sdays : null;
   r.avgKcal = r.fdays ? r.kcal / r.fdays : null;
   return r;
+}
+
+// ---------------------------------------------------------------- san i puls (Apple Zdravlje ili ručno)
+export const sleepOn = d => S.rec(d, 'sleep')?.h ?? null;
+export const hrOn = d => S.rec(d, 'hr')?.bpm ?? null;
+export function series(fn, n = 14, end = today()) {
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) { const d = addDays(end, -i); out.push({ d, v: fn(d) }); }
+  return out;
+}
+export function avgOf(list) { const v = list.map(x => x.v).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+export const SLEEP_GOAL = 7;
+
+// ---------------------------------------------------------------- post (16:8 i sl.)
+export const FAST_PLANS = [12, 14, 16, 18, 20];
+export const fastCfg = () => ({ on: false, plan: 16, start: null, startU: 0, ...S.cfg('fast') });
+const msOf = (d, t) => { const [y, m, dd] = d.split('-').map(Number); const mm = hm(t) ?? 720; return new Date(y, m - 1, dd, Math.floor(mm / 60), mm % 60).getTime(); };
+function meals(d) { return foodItems(d).filter(x => x.t).map(x => ({ d, t: x.t, ms: msOf(d, x.t), u: x.u || 0 })); }
+export function lastMeal(upTo = today()) {
+  let best = null;
+  for (let i = 0; i < 3; i++) for (const m of meals(addDays(upTo, -i))) if (m.ms <= Date.now() + 6e4 && (!best || m.ms > best.ms)) best = m;
+  return best;
+}
+// Post traje od poslednjeg upisanog obroka; ručni početak važi ako je upisan posle tog obroka.
+export function fastState(now = Date.now()) {
+  const f = fastCfg(), lm = lastMeal();
+  let start = lm ? lm.ms : null, src = 'meal';
+  if (f.start && (!lm || (f.startU || 0) > lm.u)) { start = f.start; src = 'manual'; }
+  if (!start || start > now) return { on: f.on, plan: f.plan, start: null };
+  const goal = f.plan * 36e5, el = now - start;
+  return { on: f.on, plan: f.plan, start, src, el, goal, pct: el / goal, end: start + goal, done: el >= goal };
+}
+// noćni post: od poslednjeg obroka prethodnog dana do prvog obroka ovog dana
+export function overnightFast(d) {
+  const a = meals(addDays(d, -1)), b = meals(d);
+  if (!a.length || !b.length) return null;
+  const h = (Math.min(...b.map(x => x.ms)) - Math.max(...a.map(x => x.ms))) / 36e5;
+  return h > 0 && h < 48 ? h : null;
+}
+
+// ---------------------------------------------------------------- dnevne misije, XP i pojasevi
+// Tri misije dnevno: koraci, voda i terapija (ako nema terapije po planu: bar 3 obroka u dnevniku).
+export function missions(d = today()) {
+  const g = goalOn(d), n = stepsOn(d) ?? 0;
+  const wg = goals().water || 2000, w = waterOn(d);
+  const m = medsDay(d);
+  const slots = new Set(foodItems(d).map(x => x.meal)).size;
+  return [
+    { id: 'steps', e: '👣', t: 'Koraci', goal: g, val: n, v: n / g, ok: n >= g, go: 'koraci' },
+    { id: 'water', e: '💧', t: 'Voda', goal: wg, val: w, v: w / wg, ok: w >= wg },
+    m.due ? { id: 'meds', e: '💊', t: 'Sva terapija', goal: m.due, val: m.ok, v: m.ok / m.due, ok: m.ok >= m.due, go: 'lekovi' }
+      : { id: 'food', e: '🍽️', t: 'Dnevnik hrane', goal: 3, val: slots, v: slots / 3, ok: slots >= 3, go: 'hrana' },
+  ];
+}
+export const missionsDone = d => missions(d).filter(x => x.ok).length;
+export const dayCounts = d => missionsDone(d) >= 2; // dan se računa u niz: bar 2 od 3 misije
+export const XP = { mission: 10, allThree: 20, weigh: 20, level: 100, badge: 25, fast: 10 };
+export function xpOf(d) {
+  const k = missionsDone(d);
+  let x = k * XP.mission + (k === 3 ? XP.allThree : 0);
+  if (S.rec(d, 'w') && isoWd(d) === (profile().weighDay || 1)) x += XP.weigh;
+  const f = fastCfg();
+  if (f.on) { const h = overnightFast(d); if (h != null && h >= f.plan) x += XP.fast; }
+  return x;
+}
+export function xpTotal() {
+  const days = S.dayKeys(), t = today();
+  let x = 0;
+  if (days.length) for (let d = days[0]; d <= t; d = addDays(d, 1)) x += xpOf(d);
+  x += Math.max(0, (goals().hist || []).filter(h => h.from <= t).length - 1) * XP.level;
+  x += Object.keys(earned()).length * XP.badge;
+  return x;
+}
+// Pojasevi kao u džudou: prag za n-ti pojas = 100·n·(n−1) XP
+export const BELTS = [
+  { t: 'Beli pojas', c: '#e5e7eb' }, { t: 'Žuti pojas', c: '#facc15' }, { t: 'Narandžasti pojas', c: '#fb923c' },
+  { t: 'Zeleni pojas', c: '#22c55e' }, { t: 'Plavi pojas', c: '#3b82f6' }, { t: 'Braon pojas', c: '#92400e' }, { t: 'Crni pojas', c: '#111827' },
+];
+const beltMin = n => 100 * n * (n - 1);
+export function belt(xp = xpTotal()) {
+  let n = 1;
+  while (xp >= beltMin(n + 1)) n++;
+  const i = Math.min(n, BELTS.length) - 1;
+  const name = n <= BELTS.length ? BELTS[i].t : `Crni pojas · ${n - BELTS.length + 1}. dan`;
+  const lo = beltMin(n), hi = beltMin(n + 1);
+  return { n, name, color: BELTS[i].c, xp, lo, hi, v: (xp - lo) / (hi - lo), next: n < BELTS.length ? BELTS[n].t : `Crni pojas · ${n - BELTS.length + 2}. dan` };
+}
+// Niz: dani zaredom sa bar 2 od 3 misije; jedan propušten dan u nedelji (pon–ned) pokriva žolja 🃏.
+export function missionStreak(upTo = today()) {
+  const first = S.dayKeys()[0];
+  const jokers = {}, used = [];
+  let d = upTo, n = 0, pend = [];
+  if (!dayCounts(d)) d = addDays(d, -1); // današnji dan još traje
+  while (first && d >= first && n < 3650) {
+    if (dayCounts(d)) { n++; used.push(...pend); pend = []; } // žolja se računa tek kad niz ide i pre nje
+    else { const wk = monday(d); if (jokers[wk]) break; jokers[wk] = d; pend.push({ wk, d }); }
+    d = addDays(d, -1);
+  }
+  return { n, used, jokerFree: !used.some(j => j.wk === monday(upTo)) };
 }
 
 // ---------------------------------------------------------------- trofeji

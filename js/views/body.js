@@ -1,9 +1,11 @@
-// Masa — merenje svakog ponedeljka, grafikon sa trendom i ciljem, BMI, prognoza, struk, pritisak.
+// Masa — merenje svakog ponedeljka, grafikon sa trendom i ciljem, BMI, prognoza, struk, pritisak,
+// san i puls u mirovanju, slike napretka (samo na telefonu) i izveštaj za lekara.
 import * as S from '../store.js';
 import * as C from '../calc.js';
 import { icon, sheet, toast, confirmBox, seg, confetti } from '../ui.js';
-import { line } from '../charts.js';
-import { today, addDays, isoWd, dShort, dYear, fmt1, num, DAYS, cap, esc, uid, nowHM } from '../util.js';
+import { line, bars } from '../charts.js';
+import { today, addDays, isoWd, dShort, dYear, fmt, fmt1, num, DAYS, cap, esc, uid, nowHM } from '../util.js';
+import * as P from '../photos.js';
 
 let range = '6m';
 const RANGES = [['3m', '3 m'], ['6m', '6 m'], ['1g', '1 god'], ['sve', 'Sve']];
@@ -31,7 +33,7 @@ export function render(app) {
   let h = `<header class="page-h"><h1>Masa</h1><button class="btn primary sm" data-act="add">${icon('plus')} Upiši</button></header>`;
   if (!lw) {
     h += `<section class="card empty"><div class="big-e">⚖️</div><h2>Prvo merenje</h2><p class="muted">Meri se svakog dana merenja (${DAYS[wd]}), ujutru posle buđenja i toaleta, pre doručka, u istoj odeći — tako su rezultati uporedivi.</p><button class="btn primary" data-act="add">${icon('plus')} Upiši masu</button></section>`;
-    return h + bpSection();
+    return h + bpSection() + sleepSection() + photoSection() + reportCard();
   }
   const bmi = C.bmi(lw.kg, p.height), bc = C.bmiClass(bmi);
   const diff = lw.kg - first.kg;
@@ -75,7 +77,7 @@ export function render(app) {
     h += `<section class="card"><div class="card-h"><h2>${icon('ruler')} Obim struka</h2><span class="muted">${fmt1(b.waist)} cm · ${fmt1(b.waist - a.waist, true)} cm od ${dShort(a.d)}</span></div>
       ${line(waist.map(w => ({ d: w.d, v: w.waist })), { unit: 'cm', color: 'var(--c-w)', h: 160 })}</section>`;
   }
-  return h + bpSection();
+  return h + bpSection() + sleepSection() + photoSection() + reportCard();
 }
 
 function progressToGoal(start, cur, goal) {
@@ -170,13 +172,137 @@ export function bpSheet(date = today(), key = null) {
   });
 }
 
+// ---------------------------------------------------------------- san i puls u mirovanju
+function sleepSection() {
+  const sl = C.series(C.sleepOn, 14), hr = C.series(C.hrOn, 30).filter(x => x.v != null);
+  const last = [...sl].reverse().find(x => x.v != null), avg = C.avgOf(sl.slice(-7));
+  let h = `<section class="card"><div class="card-h"><h2>😴 San i puls u mirovanju</h2><button class="btn soft sm" data-act="sleep">${icon('plus')} Upiši</button></div>`;
+  if (!last && !hr.length) return h + `<p class="muted">Upiši koliko si spavao i puls u mirovanju — ručno ujutru, ili automatski iz Apple Zdravlja (Podešavanja → Apple Zdravlje).</p></section>`;
+  const hl = hr[hr.length - 1];
+  h += `<div class="tiles three sleep-tiles">
+    <div class="tile"><small>poslednja noć</small><b>${last ? fmt1(last.v) + ' h' : '–'}</b><em>${last ? dShort(last.d) : ''}</em></div>
+    <div class="tile"><small>prosek 7 dana</small><b class="${avg != null && avg >= C.SLEEP_GOAL ? 'good-t' : ''}">${avg != null ? fmt1(avg) + ' h' : '–'}</b><em>cilj ${C.SLEEP_GOAL} h</em></div>
+    <div class="tile"><small>puls u mirovanju</small><b>${hl ? hl.v : '–'}</b><em>${hl ? `otk./min · ${dShort(hl.d)}` : ''}</em></div></div>`;
+  if (sl.some(x => x.v != null)) h += bars(sl.map(x => ({ d: x.d, v: x.v, goal: C.SLEEP_GOAL, today: x.d === today() })), { color: 'var(--c-z)', h: 150, labels: 'wd', unit: 'h', dec: 1 });
+  if (hr.length >= 2) h += `<h3 class="sub">Puls u mirovanju · 30 dana</h3>` + line(hr.map(x => ({ d: x.d, v: x.v })), { color: 'var(--c-m)', h: 150, dec: 0, unit: 'otk./min' });
+  return h + '</section>';
+}
+export function sleepSheet(date = today()) {
+  const sl = S.rec(date, 'sleep'), hr = S.rec(date, 'hr');
+  const hh = sl ? Math.floor(sl.h) : '', mm = sl ? Math.round((sl.h % 1) * 60) : '';
+  sheet({
+    title: 'San i puls',
+    body: `<label class="fld"><span>Datum (jutro posle spavanja)</span><input type="date" name="d" value="${date}" max="${today()}"></label>
+      <div class="grid3"><label class="fld"><span>Spavao sati</span><input name="h" inputmode="numeric" placeholder="7" value="${hh}"></label>
+      <label class="fld"><span>i minuta</span><input name="m" inputmode="numeric" placeholder="30" value="${mm}"></label>
+      <label class="fld"><span>Puls u miru</span><input name="hr" inputmode="numeric" placeholder="60" value="${hr ? hr.bpm : ''}"></label></div>
+      <p class="hint">${icon('info')} Puls u mirovanju meri se ujutru, pre ustajanja. Apple Watch ga beleži sam — prečica ga može slati (polje <b>hr</b>).</p>
+      <button class="btn primary block" data-act="save">Sačuvaj</button>`,
+    onAction(a, el, e, api) {
+      if (a !== 'save') return;
+      const d = api.$('[name=d]').value || date;
+      const h = num(api.$('[name=h]').value), m = num(api.$('[name=m]').value), b = num(api.$('[name=hr]').value);
+      const tot = (h || 0) + (m || 0) / 60;
+      if (h != null || m != null) {
+        if (tot <= 0 || tot > 16) return toast('Upiši koliko si spavao, npr. 7 sati i 30 minuta');
+        S.put(d, 'sleep', { h: Math.round(tot * 10) / 10, src: 'ruka' }, { silent: true });
+      }
+      if (b != null) {
+        if (b < 25 || b > 220) return toast('Puls u otkucajima u minuti, npr. 62');
+        S.put(d, 'hr', { bpm: Math.round(b), src: 'ruka' }, { silent: true });
+      }
+      S.commit();
+      api.close();
+      toast('Sačuvano ✓');
+    },
+  });
+}
+
+// ---------------------------------------------------------------- slike napretka (samo na telefonu)
+function photoSection() {
+  const wd = C.profile().weighDay || 1;
+  const weighToday = isoWd(today()) === wd;
+  return `<section class="card"><div class="card-h"><h2>${icon('camera')} Slike napretka</h2><button class="btn soft sm" data-act="ph-cmp">Uporedi</button></div>
+    ${weighToday ? `<p class="note">📸 Danas je dan merenja — slikaj se uz merenje (isto mesto, isto svetlo).</p>` : ''}
+    <div class="photos-grid" id="ph-grid"><button class="ph ph-add" data-act="ph-add">${icon('camera')}<span>Dodaj</span></button></div>
+    <input type="file" accept="image/*" hidden id="ph-file">
+    <p class="muted small">${icon('info')} Slike ostaju samo na ovom telefonu — ne šalju se na server i nisu u rezervnoj kopiji.</p></section>`;
+}
+async function fillPhotos(root) {
+  const g = root.querySelector('#ph-grid');
+  if (!g) return;
+  let list = [];
+  try { list = await P.list(); } catch (e) { g.insertAdjacentHTML('beforeend', '<p class="muted small">Slike nisu dostupne u ovom pregledaču.</p>'); return; }
+  g.insertAdjacentHTML('beforeend', list.slice(0, 11).map(r => `<button class="ph" data-act="ph-view" data-id="${r.id}"><img src="${P.url(r)}" alt="Slika ${dShort(r.d)}"><span>${dShort(r.d)}${r.kg ? ' · ' + fmt1(r.kg) : ''}</span></button>`).join(''));
+}
+function addPhoto() {
+  const inp = document.getElementById('ph-file');
+  if (!inp) return;
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    inp.value = '';
+    if (!f) return;
+    try {
+      const d = today(), w = S.rec(d, 'w') || C.lastWeight();
+      await P.add(f, d, w ? w.kg : null);
+      toast('📸 Slika je sačuvana na telefonu');
+      S.commit('ui');
+    } catch (e) { toast(e.message || 'Slika nije sačuvana', 4000); }
+  };
+  inp.click();
+}
+async function viewPhoto(id) {
+  const r = await P.get(id);
+  if (!r) return;
+  sheet({
+    title: `${cap(DAYS[isoWd(r.d)])}, ${dShort(r.d)}${r.kg ? ' · ' + fmt1(r.kg) + ' kg' : ''}`, cls: 'tall',
+    body: `<img class="ph-view" src="${P.url(r, true)}" alt=""><div class="row gap" style="margin-top:12px"><button class="btn ghost danger-t" data-act="del">${icon('trash')} Obriši</button><button class="btn soft grow" data-act="cmp">Uporedi sa drugom</button></div>`,
+    onAction(a, el, e, api) {
+      if (a === 'del') confirmBox('Obrisati ovu sliku sa telefona?').then(async ok => { if (ok) { await P.remove(id); api.close(); S.commit('ui'); } });
+      if (a === 'cmp') { api.close(); compare(null, id); }
+    },
+  });
+}
+async function compare(aId = null, bId = null) {
+  const list = await P.list();
+  if (list.length < 2) return toast('Za poređenje trebaju bar dve slike.');
+  let a = aId || list[list.length - 1].id, b = bId || list[0].id;
+  if (a === b) a = list.find(x => x.id !== b).id;
+  const opt = sel => list.map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${dShort(r.d)} ${r.d.slice(0, 4)}${r.kg ? ' · ' + fmt1(r.kg) + ' kg' : ''}</option>`).join('');
+  const body = () => {
+    const ra = list.find(x => x.id === a), rb = list.find(x => x.id === b);
+    const [x, y] = ra.d <= rb.d ? [ra, rb] : [rb, ra];
+    const dd = x.kg && y.kg ? y.kg - x.kg : null;
+    return `<div class="grid2"><label class="fld"><span>Pre</span><select name="a">${opt(a)}</select></label><label class="fld"><span>Posle</span><select name="b">${opt(b)}</select></label></div>
+      <div class="cmp"><figure><img src="${P.url(ra, true)}" alt=""><figcaption><b>${ra.kg ? fmt1(ra.kg) + ' kg' : '–'}</b>${dShort(ra.d)}</figcaption></figure>
+      <figure><img src="${P.url(rb, true)}" alt=""><figcaption><b>${rb.kg ? fmt1(rb.kg) + ' kg' : '–'}</b>${dShort(rb.d)}</figcaption></figure></div>
+      ${dd != null ? `<p class="cmp-diff">Razlika: <b class="${dd < 0 ? 'good-t' : ''}">${fmt1(dd, true)} kg</b> za ${Math.round((new Date(y.d) - new Date(x.d)) / 864e5)} dana</p>` : ''}`;
+  };
+  sheet({
+    title: 'Pre i posle', cls: 'tall', body: body(),
+    onInput(t, e, api) { if (e.type !== 'change') return; if (t.name === 'a') a = t.value; if (t.name === 'b') b = t.value; api.set(body()); },
+  });
+}
+
+// ---------------------------------------------------------------- izveštaj za lekara
+function reportCard() {
+  return `<section class="card tap" data-act="report"><div class="card-h"><h2>📄 Izveštaj za lekara</h2>${icon('right')}</div>
+    <p class="muted">PDF za izabrani mesec: masa, pritisak, terapija, koraci, san i puls.</p></section>`;
+}
+
 export const actions = {
   add: () => weightSheet(),
   edit: el => weightSheet(el.dataset.d),
   bp: () => bpSheet(),
   'bp-edit': el => bpSheet(el.dataset.d, el.dataset.k),
   seg: el => { range = el.dataset.v; S.commit('ui'); },
+  sleep: () => sleepSheet(),
+  'ph-add': () => addPhoto(),
+  'ph-view': el => viewPhoto(el.dataset.id),
+  'ph-cmp': () => compare(),
+  report: () => import('../report.js').then(m => m.reportSheet()),
 };
 export function after(root, app) {
   if (app.params.unos === '1') { app.params.unos = null; history.replaceState(null, '', '#/masa'); weightSheet(); }
+  fillPhotos(root);
 }

@@ -1,4 +1,4 @@
-// Forma oblak (Supabase): nalog, sinhronizacija između uređaja, ključ za prečicu i push obaveštenja.
+// ĐokApp oblak (Supabase): nalog, sinhronizacija između uređaja, ključ za prečicu i push obaveštenja.
 import * as S from './store.js';
 import { CLOUD } from './config.js';
 
@@ -179,7 +179,7 @@ export async function pushState() {
 export async function enablePush() {
   if (!pushSupported()) throw new Error('Ovaj pregledač ne podržava obaveštenja. Na iPhone-u: dodaj Formu na početni ekran (Podeli → Dodaj na početni ekran) i otvori je sa ikonice.');
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('Obaveštenja nisu dozvoljena — uključi ih u Podešavanjima telefona → Obaveštenja → Forma.');
+  if (perm !== 'granted') throw new Error('Obaveštenja nisu dozvoljena — uključi ih u Podešavanjima telefona → Obaveštenja → ĐokApp.');
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   const key = unb64u(CLOUD.vapid);

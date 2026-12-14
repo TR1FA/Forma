@@ -1,5 +1,6 @@
-// Forma — serverska funkcija (Supabase Edge Function „forma"):
-//  • GET ?t=<ključ>&s=<koraci>[&km=][&kcal=][&kg=][&d=YYYY-MM-DD|juce]  ← prečica sa iPhone-a (Apple Zdravlje)
+// ĐokApp — serverska funkcija (Supabase Edge Function „forma"):
+//  • POST ?t=<ključ> + JSON {s, km, kcal, kg, hr, sleep, d}             ← prečica sa iPhone-a (Apple Zdravlje)
+//    (GET ?t=…&s=… i dalje radi)
 //  • POST {type:'tick'} + x-forma-secret                               ← pg_cron svakog minuta: podsetnici
 //  • POST {type:'test'} + korisnički JWT                               ← probno obaveštenje
 import { send, type Vapid } from './webpush.ts';
@@ -19,7 +20,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 const DAY_NAME = ['', 'Ponedeljak', 'Utorak', 'Sreda', 'Četvrtak', 'Petak', 'Subota', 'Nedelja'];
-const REM = { meds: true, medsLate: true, weigh: true, weighAt: '07:30', steps: true, stepsAt: '19:00', weekly: true, weeklyAt: '09:00' };
+const REM = { meds: true, medsLate: true, weigh: true, weighAt: '07:30', steps: true, stepsAt: '19:00', weekly: true, weeklyAt: '09:00', fast: true };
 
 // deno-lint-ignore no-explicit-any
 type Rec = Record<string, any>;
@@ -115,15 +116,19 @@ async function steps(sp: URLSearchParams) {
   const t = (sp.get('t') || '').trim();
   const m = /^[a-z0-9]{16,64}$/.test(t) ? (await rest(`members?select=id,name&step_token=eq.${t}`))[0] : null;
   // greške vraćamo sa statusom 200, da ih Prečice prikažu (inače piše samo „400 Bad Request")
-  if (!m) return txt('✗ Nepoznat ključ. U aplikaciji Forma: Podešavanja → Apple Zdravlje → kopiraj novi link.');
+  if (!m) return txt('✗ Nepoznat ključ. U aplikaciji ĐokApp: Podešavanja → Apple Zdravlje → kopiraj novi link.');
   const L = local();
   let d = (sp.get('d') || '').trim();
   if (/^(juce|jučе|juče|yesterday)$/i.test(d)) d = addDays(L.date, -1);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > L.date) d = L.date;
   const s = parseNum(sp.get('s')), km = parseNum(sp.get('km')), kg = parseNum(sp.get('kg')), kcal = parseNum(sp.get('kcal'));
+  const hr = parseNum(sp.get('hr') ?? sp.get('puls'));
+  let sleep = parseNum(sp.get('sleep') ?? sp.get('san'));
+  if (sleep != null && sleep > 24 * 60) sleep /= 3600; // sekunde
+  else if (sleep != null && sleep > 24) sleep /= 60;   // minuti
   const raw = (sp.get('s') || '').trim();
   if (s == null && raw) return txt(`✗ Polje s nije broj nego tekst „${raw.slice(0, 40)}". Obriši taj tekst i ubaci promenljivu Rounded Number (plavi balončić sa ikonicom).`);
-  if (s == null && kg == null) return txt('✓ Ključ je ispravan, ali nema broja koraka (polje s).');
+  if (s == null && kg == null && hr == null && sleep == null && kcal == null) return txt('✓ Ključ je ispravan, ali nema broja koraka (polje s).');
   if (s != null && (s < 0 || s > 200000)) return txt('✗ Broj koraka nije ispravan.');
   const day = await dayData(m.id, d);
   const u = Date.now();
@@ -138,8 +143,20 @@ async function steps(sp: URLSearchParams) {
     const w = live(day.w);
     if (!w || w.src === 'health') patch.w = { u, kg: Math.round(kg * 10) / 10, src: 'health' };
   }
+  if (hr != null && hr >= 25 && hr <= 220) {
+    const o = live(day.hr);
+    if (!o || o.src === 'health') patch.hr = { u, bpm: Math.round(hr), src: 'health' };
+  }
+  if (sleep != null && sleep > 0.3 && sleep <= 16) {
+    const o = live(day.sleep);
+    if (!o || o.src === 'health') patch.sleep = { u, h: Math.round(sleep * 10) / 10, src: 'health' };
+  }
+  if (n == null && kcal != null && kcal > 0) { // samo kalorije, bez koraka
+    const o = live(day.steps);
+    if (o) patch.steps = { ...o, u, kcal: Math.round(kcal) };
+  }
   if (Object.keys(patch).length) await rest('rpc/put_day_as', { method: 'POST', body: JSON.stringify({ uid: m.id, d, patch }) });
-  let out = '✓ Forma';
+  let out = '✓ ĐokApp';
   if (n != null) {
     const goal = goalOn(await doc(m.id, 'cfg'), d);
     const pct = Math.round((n / goal) * 100);
@@ -150,6 +167,8 @@ async function steps(sp: URLSearchParams) {
     }
   }
   if (patch.w) out += ` · masa ${fmt1(patch.w.kg)} kg`;
+  if (patch.sleep) out += ` · san ${fmt1(patch.sleep.h)} h`;
+  if (patch.hr) out += ` · puls ${patch.hr.bpm}`;
   return txt(out);
 }
 
@@ -201,7 +220,7 @@ async function remind(uid: string, subs: Rec[], L: ReturnType<typeof local>): Pr
   }
   const wday = (live(cfg.profile) || {}).weighDay || 1;
   if (rem.weigh && L.wd === wday && !live(day.w)) {
-    if (inWin(hm(rem.weighAt) ?? 450, 30)) out.push({ key: `weigh:${uid}:${L.date}`, msg: { title: `⚖️ ${DAY_NAME[wday]} je — vreme za vagu`, body: 'Izmeri se posle buđenja, pre doručka, i upiši masu u Formu.', tag: 'masa', url: './#/masa?unos=1', kind: 'weigh' } });
+    if (inWin(hm(rem.weighAt) ?? 450, 30)) out.push({ key: `weigh:${uid}:${L.date}`, msg: { title: `⚖️ ${DAY_NAME[wday]} je — vreme za vagu`, body: 'Izmeri se posle buđenja, pre doručka, i upiši masu u ĐokApp.', tag: 'masa', url: './#/masa?unos=1', kind: 'weigh' } });
     if (inWin(20 * 60, 30)) out.push({ key: `weigh2:${uid}:${L.date}`, msg: { title: '⚖️ Još nema mase za danas', body: 'Ako si se izmerio, upiši rezultat — grafikon zavisi od svakog merenja.', tag: 'masa', url: './#/masa?unos=1', kind: 'weigh' } });
   }
   if (rem.steps && inWin(hm(rem.stepsAt) ?? 1140, 30)) {
@@ -213,6 +232,14 @@ async function remind(uid: string, subs: Rec[], L: ReturnType<typeof local>): Pr
         : { title: '👣 Još nema koraka za danas', body: 'Pokreni prečicu „Forma koraci" ili upiši korake ručno.', tag: 'koraci', url: './#/koraci', kind: 'steps' } });
     }
   }
+  const fast = live(cfg.fast);
+  if (rem.fast && fast && fast.on) {
+    const f = await fastStart(uid, L.date, day, fast);
+    if (f) {
+      const end = f + (fast.plan || 16) * 36e5, now = Date.now();
+      if (now >= end && now < end + 30 * 6e4) out.push({ key: `fast:${uid}:${f}`, msg: { title: `🍽️ Post ${fast.plan || 16}:${24 - (fast.plan || 16)} je gotov`, body: 'Možeš da jedeš — upiši obrok, tajmer počinje iz početka.', tag: 'post', url: './#/danas', kind: 'fast' } });
+    }
+  }
   if (rem.weekly && L.wd === 1 && inWin(hm(rem.weeklyAt) ?? 540, 30)) {
     const s = await weekSummary(uid, L.date, cfg, meds);
     if (s) out.push({ key: `week:${uid}:${L.date}`, msg: { title: '📊 Tvoja prošla nedelja', body: s, tag: 'nedelja', url: './#/danas', kind: 'weekly' } });
@@ -220,6 +247,32 @@ async function remind(uid: string, subs: Rec[], L: ReturnType<typeof local>): Pr
   let n = 0;
   for (const o of out) if (await once(o.key)) n += await pushTo(uid, o.msg, subs);
   return n;
+}
+
+// vreme (Beograd) → ms
+function tzMs(d: string, t: string): number {
+  const [y, mo, da] = d.split('-').map(Number), mm = hm(t) ?? 720;
+  const want = Date.UTC(y, mo - 1, da, 0, mm);
+  let g = want;
+  for (let i = 0; i < 2; i++) {
+    const L = local(new Date(g)), [ly, lm, ld] = L.date.split('-').map(Number);
+    g -= Date.UTC(ly, lm - 1, ld, 0, L.min) - want;
+  }
+  return g;
+}
+// početak posta: poslednji upisan obrok (danas/juče), ili ručni početak ako je upisan posle njega
+async function fastStart(uid: string, today: string, day: RecMap, fast: Rec): Promise<number | null> {
+  const yday = await dayData(uid, addDays(today, -1));
+  let last: { ms: number; u: number } | null = null;
+  for (const [d, data] of [[today, day], [addDays(today, -1), yday]] as [string, RecMap][]) {
+    for (const [k, v] of Object.entries(data)) {
+      if (!k.startsWith('f:') || !live(v) || !v.t) continue;
+      const ms = tzMs(d, v.t);
+      if (ms <= Date.now() + 6e4 && (!last || ms > last.ms)) last = { ms, u: v.u || 0 };
+    }
+  }
+  if (fast.start && (!last || (fast.startU || 0) > last.u)) return fast.start;
+  return last ? last.ms : null;
 }
 
 async function tick() {
@@ -256,14 +309,14 @@ Deno.serve(async req => {
         const raw = await req.text().catch(() => '');
         let b: unknown = null;
         try { b = JSON.parse(raw); } catch { b = Object.fromEntries(new URLSearchParams(raw)); }
-        if (b && typeof b === 'object') for (const k of ['s', 'km', 'kg', 'kcal', 'd']) {
+        if (b && typeof b === 'object') for (const k of ['s', 'km', 'kg', 'kcal', 'd', 'hr', 'puls', 'sleep', 'san']) {
           const v = (b as Rec)[k];
           if (v != null && v !== '') sp.set(k, String(v));
         }
       }
       return await steps(sp);
     }
-    if (req.method !== 'POST') return txt('Forma ✓');
+    if (req.method !== 'POST') return txt('ĐokApp ✓');
     const body = await req.json().catch(() => ({}));
     if (body.type === 'tick') {
       if (!SECRET || req.headers.get('x-forma-secret') !== SECRET) return json({ error: 'forbidden' }, 403);
@@ -272,7 +325,7 @@ Deno.serve(async req => {
     const user = await userFromJwt(req);
     if (!user) return json({ error: 'Nisi prijavljen.' }, 401);
     if (body.type === 'test') {
-      const n = await pushTo(user.id, { title: '🔔 Forma radi', body: 'Obaveštenja stižu na ovaj uređaj.', tag: 'test', url: './#/danas', kind: 'test' });
+      const n = await pushTo(user.id, { title: '🔔 ĐokApp radi', body: 'Obaveštenja stižu na ovaj uređaj.', tag: 'test', url: './#/danas', kind: 'test' });
       return json({ ok: true, sent: n });
     }
     return json({ error: 'Nepoznat zahtev.' }, 400);

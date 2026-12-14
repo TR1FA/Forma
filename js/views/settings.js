@@ -22,6 +22,7 @@ function body() {
   const kg = C.currentKg();
   const bmr = C.bmr(), tdee = C.tdee();
   const goalNow = C.goalNow();
+  const fc = C.fastCfg();
   const levelOpts = [...new Set([...C.LEVELS, goalNow])].sort((a, b) => a - b).map(v => [v, `${fmt(v)} koraka${C.LEVELS.includes(v) ? ` — nivo ${C.LEVELS.indexOf(v) + 1}` : ''}`]);
   return `
   <h3 class="sub">${icon('sliders')} Profil</h3>
@@ -35,7 +36,7 @@ function body() {
   </div>
   <label class="fld"><span>Tempo</span>${sel('p.rate', C.RATES.map(x => [x.v, x.t]), p.rate)}</label>
   <label class="fld"><span>Aktivnost (bez računanja koraka)</span>${sel('p.activity', C.ACTIVITY.map(x => [x.v, x.t]), p.activity)}</label>
-  <p class="hint">${icon('info')} ${bmr ? `Bazalni metabolizam ${fmt(bmr)} kcal · potrošnja ~${fmt(tdee)} kcal · dnevni cilj <b>${fmt(C.kcalGoal())} kcal</b> (Mifflin-St Jeor${kg ? `, masa ${fmt1(kg)} kg` : ''}).` : 'Upiši visinu i prvu masu da Forma izračuna dnevne kalorije.'}</p>
+  <p class="hint">${icon('info')} ${bmr ? `Bazalni metabolizam ${fmt(bmr)} kcal · potrošnja ~${fmt(tdee)} kcal · dnevni cilj <b>${fmt(C.kcalGoal())} kcal</b> (Mifflin-St Jeor${kg ? `, masa ${fmt1(kg)} kg` : ''}).` : 'Upiši visinu i prvu masu da aplikacija izračuna dnevne kalorije.'}</p>
 
   <h3 class="sub">${icon('trophy')} Ciljevi</h3>
   <label class="fld"><span>Dnevni cilj koraka</span>${sel('g.steps', levelOpts, goalNow)}</label>
@@ -46,8 +47,12 @@ function body() {
   </div>
   ${sw('s.stepKcal', st.stepKcal, 'Dodaj kalorije od koraka', 'koraci preko 4.000 povećavaju dnevni budžet hrane')}
 
+  <h3 class="sub">${icon('clock')} Post</h3>
+  ${sw('f.on', fc.on, 'Tajmer posta na ekranu Danas', 'od poslednjeg upisanog obroka; noćni post duži od plana donosi +' + C.XP.fast + ' XP')}
+  <label class="fld"><span>Plan</span>${sel('f.plan', C.FAST_PLANS.map(h => [h, `${h}:${24 - h} — ${h} h posta, ${24 - h} h za obroke${h === 16 ? ' (najčešći)' : ''}`]), fc.plan)}</label>
+
   <h3 class="sub">${icon('phone')} Apple Zdravlje</h3>
-  <button class="btn soft block" data-act="health">${icon('steps')} Koraci iz Apple Zdravlja — uputstvo i link</button>
+  <button class="btn soft block" data-act="health">${icon('steps')} Koraci, masa, san i puls iz Apple Zdravlja</button>
 
   <h3 class="sub">${icon('bell')} Obaveštenja</h3>
   ${me ? `<div class="push-state" id="push-state"><span class="muted">Proveravam…</span></div>
@@ -55,7 +60,8 @@ function body() {
   ${sw('r.medsLate', r.medsLate, 'Podsetnik ako nije označeno', '90 minuta posle')}
   <div class="row-sw">${sw('r.weigh', r.weigh, 'Merenje mase', `na dan merenja (${DAYS[p.weighDay || 1]})`)}<input type="time" name="r.weighAt" value="${r.weighAt}"></div>
   <div class="row-sw">${sw('r.steps', r.steps, 'Koraci', 'ako cilj još nije ispunjen')}<input type="time" name="r.stepsAt" value="${r.stepsAt}"></div>
-  ${sw('r.weekly', r.weekly, 'Nedeljni izveštaj', 'ponedeljkom u 9:00')}` : '<p class="muted">Obaveštenja rade uz nalog (prijava).</p>'}
+  ${sw('r.weekly', r.weekly, 'Nedeljni izveštaj', 'ponedeljkom u 9:00')}
+  ${sw('r.fast', r.fast, 'Kraj posta', 'kad prođe plan (ako je tajmer uključen)')}` : '<p class="muted">Obaveštenja rade uz nalog (prijava).</p>'}
 
   <h3 class="sub">${icon('sun')} Izgled</h3>
   ${seg('theme', [['auto', 'Kao telefon'], ['light', 'Svetla'], ['dark', 'Tamna']], st.theme)}
@@ -63,11 +69,12 @@ function body() {
   <h3 class="sub">${icon('down')} Podaci</h3>
   <div class="grid2"><button class="btn soft" data-act="export">${icon('down')} Rezervna kopija</button><button class="btn soft" data-act="import">${icon('up')} Vrati iz kopije</button></div>
   <button class="btn soft block" data-act="csv">${icon('chart')} Tabela za Excel (CSV)</button>
+  <button class="btn soft block" data-act="report">📄 Izveštaj za lekara (PDF)</button>
   <input type="file" accept=".json,application/json" hidden id="imp-file">
   ${me ? `<p class="muted small">${icon('refresh')} Nalog: <b>${esc(me.name)}</b> · sinhronizacija: ${({ ok: 'u redu', sync: 'u toku', offline: 'nema interneta', error: 'greška', off: '—' })[cloud.syncStatus()]}${cloud.lastSyncAt() ? ' · ' + cloud.lastSyncAt().toLocaleTimeString('sr-RS', { hour: '2-digit', minute: '2-digit' }) : ''}</p>
   <div class="grid2"><button class="btn ghost" data-act="pw">Promeni šifru</button><button class="btn ghost danger-t" data-act="logout">${icon('out')} Odjava</button></div>`
   : cloud.configured() ? `<button class="btn primary block" data-act="login">Prijavi se (podaci na svim uređajima)</button>` : ''}
-  <p class="muted small center">TR1FA Forma ${VERSION} · podaci su samo tvoji</p>`;
+  <p class="muted small center">ĐokApp ${VERSION} · podaci su samo tvoji</p>`;
 }
 
 export function settingsSheet() {
@@ -85,6 +92,7 @@ export function settingsSheet() {
         if (key === 'steps') { C.setStepGoal(+v); toast(`Dnevni cilj: ${fmt(+v)} koraka`); }
         else S.setCfg('goals', { [key]: key === 'kcal' ? (num(v) || null) : key === 'water' ? +v : v });
       } else if (grp === 's') S.setCfg('settings', { [key]: v });
+      else if (grp === 'f') S.setCfg('fast', { [key]: key === 'plan' ? +v : v });
       else if (grp === 'r') S.setCfg('settings', { rem: { ...C.settings().rem, [key]: v } });
       if (grp === 'p' || grp === 'g') { const sc = api.body.scrollTop; api.set(body()); api.body.scrollTop = sc; pushState(api); }
     },
@@ -95,11 +103,12 @@ export function settingsSheet() {
         return;
       }
       if (a === 'health') return healthSheet();
+      if (a === 'report') return import('../report.js').then(m => m.reportSheet());
       if (a === 'push-on') return cloud.enablePush().then(() => { toast('Obaveštenja su uključena 🔔'); pushState(api); }).catch(err => toast(err.message, 5000));
       if (a === 'push-off') return cloud.unsubscribePush().then(() => pushState(api));
       if (a === 'push-test') return cloud.testPush().then(r => toast(r.sent ? 'Poslato — stiže za par sekundi' : 'Nema prijavljenih uređaja')).catch(err => toast(err.message));
-      if (a === 'export') return download(`Forma rezervna kopija ${today()}.json`, S.exportJSON(), 'application/json');
-      if (a === 'csv') return download(`Forma ${today()}.csv`, csv(), 'text/csv');
+      if (a === 'export') return download(`ĐokApp rezervna kopija ${today()}.json`, S.exportJSON(), 'application/json');
+      if (a === 'csv') return download(`ĐokApp ${today()}.csv`, csv(), 'text/csv');
       if (a === 'import') { const f = api.$('#imp-file'); f.onchange = () => readImport(f.files[0], api); f.click(); return; }
       if (a === 'pw') return passwordSheet();
       if (a === 'login') { api.close(); localStorage.removeItem('forma.local'); location.reload(); return; }
@@ -115,8 +124,8 @@ async function pushState(api) {
   if (!el) return;
   const st = await cloud.pushState();
   el.innerHTML = st === 'on' ? `<span class="status good">✓ uključena na ovom uređaju</span><button class="btn ghost sm" data-act="push-test">Probno</button><button class="btn ghost sm" data-act="push-off">Isključi</button>`
-    : st === 'denied' ? `<span class="status bad">! blokirana</span><small class="muted">Uključi ih u Podešavanjima iPhone-a → Obaveštenja → Forma.</small>`
-    : st === 'unsupported' ? `<small class="muted">Na iPhone-u: Podeli → <b>Dodaj na početni ekran</b>, otvori Formu sa ikonice, pa ovde uključi obaveštenja.</small>`
+    : st === 'denied' ? `<span class="status bad">! blokirana</span><small class="muted">Uključi ih u Podešavanjima iPhone-a → Obaveštenja → ĐokApp.</small>`
+    : st === 'unsupported' ? `<small class="muted">Na iPhone-u: Podeli → <b>Dodaj na početni ekran</b>, otvori ĐokApp sa ikonice, pa ovde uključi obaveštenja.</small>`
     : `<button class="btn primary sm" data-act="push-on">${icon('bell')} Uključi obaveštenja na ovom uređaju</button>`;
 }
 
@@ -137,12 +146,12 @@ function readImport(file, api) {
 function csv() {
   const days = S.dayKeys();
   if (!days.length) return '';
-  const head = ['Datum', 'Koraci', 'Cilj koraka', 'Voda (ml)', 'Masa (kg)', 'Struk (cm)', 'Kalorije', 'Proteini (g)', 'Ugljeni hidrati (g)', 'Masti (g)', 'Terapija uzeta', 'Terapija po planu', 'Pritisak'];
+  const head = ['Datum', 'Koraci', 'Cilj koraka', 'Voda (ml)', 'Masa (kg)', 'Struk (cm)', 'Kalorije', 'Proteini (g)', 'Ugljeni hidrati (g)', 'Masti (g)', 'Terapija uzeta', 'Terapija po planu', 'Pritisak', 'San (h)', 'Puls u miru'];
   const n1 = v => (v == null || v === '' ? '' : String(Math.round(v * 10) / 10).replace('.', ','));
   const rows = range(days[0], today()).map(d => {
     const w = S.rec(d, 'w'), t = C.foodTotals(d), m = C.medsDay(d);
     const bp = Object.entries(S.day(d)).filter(([k, v]) => k.startsWith('bp:') && v && !v.del).map(([, v]) => `${v.sys}/${v.dia}`).join(' ');
-    return [d, C.stepsOn(d) ?? '', C.goalOn(d), C.waterOn(d) || '', n1(w?.kg), n1(w?.waist), t.n ? Math.round(t.kcal) : '', t.n ? n1(t.p) : '', t.n ? n1(t.c) : '', t.n ? n1(t.f) : '', m.due ? m.ok : '', m.due || '', bp];
+    return [d, C.stepsOn(d) ?? '', C.goalOn(d), C.waterOn(d) || '', n1(w?.kg), n1(w?.waist), t.n ? Math.round(t.kcal) : '', t.n ? n1(t.p) : '', t.n ? n1(t.c) : '', t.n ? n1(t.f) : '', m.due ? m.ok : '', m.due || '', bp, n1(C.sleepOn(d)), C.hrOn(d) ?? ''];
   });
   return [head, ...rows].map(r => r.join(';')).join('\r\n');
 }
@@ -198,7 +207,15 @@ export function healthSheet() {
         <li>Napravi još par: <b>16:00, 19:00, 22:00 i 23:55</b>. Poslednja upisuje konačan broj za taj dan.</li>
       </ol>
       <p class="hint">${icon('info')} Proveri jednom da broj u Formi odgovara broju u aplikaciji Zdravlje. Ako je skoro duplo veći (iPhone + Apple Watch broje isto), u koraku 2 dodaj filter <b>Source</b> → <b>is</b> → izaberi samo jedan uređaj.</p>
-      <p class="hint">${icon('scale')} Pametna vaga upisuje masu u Zdravlje? Isto tako napravi prečicu sa <b>Find Health Samples → Weight</b> (Limit 1, Sort by Start Date, Latest First) i u JSON dodaj polje Number sa ključem <b>kg</b>.</p>
+      <h3 class="sub">3. Više podataka (opciono)</h3>
+      <p class="lead">U istoj prečici, pre „Get Contents of URL", dodaj još „Find Health Samples" i u JSON još po jedno polje <b>Number</b>:</p>
+      <ul class="steps-list">
+        <li><b>kg</b> — masa sa pametne vage: <i>Type</i> <b>Weight</b>, <i>Sort by</i> Start Date, <i>Order</i> Latest First, <i>Limit</i> 1.</li>
+        <li><b>hr</b> — puls u mirovanju: <i>Type</i> <b>Resting Heart Rate</b>, Latest First, Limit 1.</li>
+        <li><b>kcal</b> — aktivne kalorije: <i>Type</i> <b>Active Energy</b>, Start Date is today → <b>Calculate Statistics → Sum</b>.</li>
+        <li><b>sleep</b> — san u satima ili minutima (7,5 ili 450). Ako je to komplikovano, san upiši ručno ujutru (Masa → San i puls).</li>
+      </ul>
+      <p class="hint">${icon('info')} Ručno upisana masa ili san imaju prednost — prečica ih ne prepisuje.</p>
       <button class="btn ghost danger-t block" data-act="new">${icon('refresh')} Napravi novi ključ (stari link prestaje da radi)</button>`,
     async onAction(a, el, e, api) {
       if (a === 'copy') {

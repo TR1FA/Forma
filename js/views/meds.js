@@ -36,7 +36,7 @@ export function render() {
   let h = `<header class="page-h"><h1>Lekovi</h1><button class="btn primary sm" data-act="new">${icon('plus')} Dodaj</button></header>`;
   if (!list.length) {
     return h + `<section class="card empty"><div class="big-e">💊</div><h2>Plan terapije</h2>
-      <p class="muted">Dodaj lekove i suplemente: koliko, kada (svaki dan, određeni dani u nedelji ili po potrebi), uz obrok. Forma te podseti u zadato vreme, a ti samo štikliraš.</p>
+      <p class="muted">Dodaj lekove i suplemente: koliko, kada (svaki dan, određeni dani u nedelji ili po potrebi), uz obrok. Aplikacija te podseti u zadato vreme, a ti samo štikliraš.</p>
       <button class="btn primary" data-act="new">${icon('plus')} Dodaj prvi lek ili suplement</button></section>`;
   }
   h += `<section class="card meds-hero">${ring(due.length ? ok / due.length : 0, 'var(--c-m)', 96, 10, `<b>${ok}/${due.length}</b><small>danas</small>`)}

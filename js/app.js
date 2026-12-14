@@ -1,4 +1,4 @@
-// TR1FA Forma — ulaz aplikacije: navigacija, prijava, osvežavanje ekrana, proslave.
+// ĐokApp — ulaz aplikacije: navigacija, prijava, osvežavanje ekrana, proslave.
 import * as S from './store.js';
 import * as C from './calc.js';
 import * as cloud from './cloud.js';
@@ -19,7 +19,7 @@ const app = { route: 'danas', params: {}, gate: null };
 const $view = document.getElementById('view');
 const $top = document.getElementById('topbar');
 const $tabs = document.getElementById('tabbar');
-let raf = 0, lastDay = today(), pwAsked = false;
+let raf = 0, lastDay = today(), pwAsked = false, shown = null;
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -62,7 +62,9 @@ function render() {
     }
     delete $view.dataset.gate;
     const v = VIEWS[app.route];
-    $top.innerHTML = `<div class="brand"><img src="icons/favicon-32.png" alt="" width="22" height="22"><span>Forma</span>${syncDot()}</div>
+    app.enter = shown !== app.route; // animacije samo kad se ekran otvori, ne pri svakom osvežavanju
+    shown = app.route;
+    $top.innerHTML = `<div class="brand"><img src="icons/favicon-32.png" alt="" width="22" height="22"><span>ĐokApp</span>${syncDot()}</div>
       <button class="icon-btn" data-act="settings" aria-label="Podešavanja">${icon('sliders')}</button>`;
     $tabs.innerHTML = TABS.map(([r, ic, t]) => `<a href="#/${r}" class="${r === app.route ? 'on' : ''}" ${r === app.route ? 'aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></a>`).join('');
     try {
@@ -77,8 +79,16 @@ function render() {
   });
 }
 
-// novi nivo i novi trofeji
+// novi nivo, novi trofeji, novi pojas, sve tri misije
 function celebrate() {
+  const bt = C.belt(), prev = +localStorage.getItem('forma.belt') || 0;
+  if (!prev) localStorage.setItem('forma.belt', bt.n);
+  else if (bt.n > prev) { localStorage.setItem('forma.belt', bt.n); confetti(); toast(`🥋 Novi pojas: <b>${bt.name}</b>!`, 4500); return; }
+  const d = today();
+  if (C.missionsDone(d) === 3 && localStorage.getItem('forma.all3') !== d) {
+    localStorage.setItem('forma.all3', d);
+    confetti(); toast(`⭐ Sve tri misije za danas! +${C.XP.allThree} XP bonus`, 3500);
+  }
   const up = C.evaluateLevels();
   if (up) { localStorage.setItem('forma.levelup', String(up)); S.save(); confetti(); toast(`🚀 Novi nivo! Dnevni cilj: ${fmt(up)} koraka`, 4000); cloud.member() && cloud.sync(); }
   const got = C.earned();
@@ -130,6 +140,8 @@ cloud.onUpdate(what => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && today() !== lastDay) { lastDay = today(); render(); }
 });
+// tajmer posta na ekranu „Danas" — osveži svaki minut
+setInterval(() => { if (!document.hidden && !app.gate && app.route === 'danas' && C.fastCfg().on) render(); }, 60000);
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 
 // ---------------------------------------------------------------- start
