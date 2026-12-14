@@ -122,8 +122,8 @@ async function steps(sp: URLSearchParams) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > L.date) d = L.date;
   const s = parseNum(sp.get('s')), km = parseNum(sp.get('km')), kg = parseNum(sp.get('kg')), kcal = parseNum(sp.get('kcal'));
   const raw = (sp.get('s') || '').trim();
-  if (s == null && raw) return txt(`✗ Posle s= nije broj nego tekst „${raw.slice(0, 40)}". Obriši taj tekst i ubaci promenljivu Rounded Number iz trake iznad tastature (plavi balončić sa ikonicom).`);
-  if (s == null && kg == null) return txt('✓ Ključ je ispravan, ali nema broja koraka posle s=.');
+  if (s == null && raw) return txt(`✗ Polje s nije broj nego tekst „${raw.slice(0, 40)}". Obriši taj tekst i ubaci promenljivu Rounded Number (plavi balončić sa ikonicom).`);
+  if (s == null && kg == null) return txt('✓ Ključ je ispravan, ali nema broja koraka (polje s).');
   if (s != null && (s < 0 || s > 200000)) return txt('✗ Broj koraka nije ispravan.');
   const day = await dayData(m.id, d);
   const u = Date.now();
@@ -248,7 +248,21 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     const url = new URL(req.url);
-    if (url.searchParams.has('t')) return await steps(url.searchParams);
+    if (url.searchParams.has('t')) {
+      // Prečica šalje broj u telu (POST, JSON ili forma): broj u linku iPhone piše sa razmakom za hiljade („1 495"),
+      // a link sa razmakom server odbija sa „400 Bad Request" pre nego što stigne do nas
+      const sp = new URLSearchParams(url.searchParams);
+      if (req.method === 'POST') {
+        const raw = await req.text().catch(() => '');
+        let b: unknown = null;
+        try { b = JSON.parse(raw); } catch { b = Object.fromEntries(new URLSearchParams(raw)); }
+        if (b && typeof b === 'object') for (const k of ['s', 'km', 'kg', 'kcal', 'd']) {
+          const v = (b as Rec)[k];
+          if (v != null && v !== '') sp.set(k, String(v));
+        }
+      }
+      return await steps(sp);
+    }
     if (req.method !== 'POST') return txt('Forma ✓');
     const body = await req.json().catch(() => ({}));
     if (body.type === 'tick') {

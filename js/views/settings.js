@@ -169,7 +169,7 @@ export function healthSheet() {
   const me = cloud.member();
   if (!me) return toast('Za Apple Zdravlje treba nalog (prijava).', 3500);
   let token = me.step_token || '';
-  const link = () => `${cloud.fnUrl()}?t=${token}&s=`;
+  const link = () => `${cloud.fnUrl()}?t=${token}`;
   const s = sheet({
     title: 'Koraci iz Apple Zdravlja', cls: 'tall',
     body: `<p class="lead">iPhone ne dozvoljava veb aplikacijama da same čitaju Zdravlje. Zato jednom napraviš <b>prečicu</b> u aplikaciji <b>Prečice</b> (Shortcuts) — ona pročita korake i pošalje ih Formi, sama, više puta dnevno.</p>
@@ -184,11 +184,13 @@ export function healthSheet() {
         <li><b>Find Health Samples</b>: <i>Type is</i> <b>Steps</b>, filter <b>Start Date is today</b>, <i>Group by</i> <b>Day</b>.</li>
         <li><b>Calculate Statistics</b> → <b>Sum</b> of Health Samples.</li>
         <li><b>Round</b> → Sum to <b>Integer</b>.</li>
-        <li><b>Get Contents of URL</b> ← ovo šalje korake, bez ove radnje ništa ne stiže! Dodirni plavo polje <i>URL</i>, nalepi link, pa odmah posle <b>s=</b> dodirni <b>Rounded Number</b> u traci iznad tastature (postane plavi „balončić").</li>
+        <li><b>Get Contents of URL</b> ← ovo šalje korake, bez ove radnje ništa ne stiže! Dodirni plavo polje <i>URL</i> i nalepi link. Posle ključa ništa ne dopisuj.</li>
+        <li>Na toj radnji dodirni strelicu <b>›</b> desno: <i>Method</i> → <b>POST</b>, <i>Request Body</i> → <b>JSON</b>.</li>
+        <li><b>Add new field</b> → <b>Number</b>. U <i>Key</i> upiši <b>s</b>, a u polje za broj ubaci promenljivu <b>Rounded Number</b> iz trake iznad tastature (postane plavi „balončić"). Broj ne ide u link: tamo ga iPhone piše sa razmakom („1 495"), a takav link server odbija sa „400 Bad Request".</li>
         <li>Opciono <b>Show Notification</b>: obriši tekst i ubaci samo promenljivu <b>Contents of URL</b> — link ovde <b>ne</b> ide.</li>
         <li>Pokreni ▶︎ i dozvoli pristup Zdravlju i slanje (<i>Always Allow</i>). Stiže obaveštenje „👣 6.432 koraka · …".</li>
       </ol>
-      <div class="codebox">Find Health Samples (Steps, today, Day)<br>↓ Calculate the Sum of Health Samples<br>↓ Round Sum to Integer<br>↓ Get Contents of URL: …forma?t=…&amp;s=[Rounded Number]<br>↓ Show Notification: [Contents of URL]</div>
+      <div class="codebox">Find Health Samples (Steps, today, Day)<br>↓ Calculate the Sum of Health Samples<br>↓ Round Sum to Integer<br>↓ Get Contents of URL: …forma?t=…<br>&nbsp;&nbsp;&nbsp;Method POST · Request Body JSON · s = [Rounded Number]<br>↓ Show Notification: [Contents of URL]</div>
       <h3 class="sub">2. Neka radi sama</h3>
       <ol class="steps-list">
         <li>Prečice → <b>Automation</b> → <b>+</b> → <b>Time of Day</b> → npr. <b>12:00</b>, <i>Daily</i>.</li>
@@ -196,7 +198,7 @@ export function healthSheet() {
         <li>Napravi još par: <b>16:00, 19:00, 22:00 i 23:55</b>. Poslednja upisuje konačan broj za taj dan.</li>
       </ol>
       <p class="hint">${icon('info')} Proveri jednom da broj u Formi odgovara broju u aplikaciji Zdravlje. Ako je skoro duplo veći (iPhone + Apple Watch broje isto), u koraku 2 dodaj filter <b>Source</b> → <b>is</b> → izaberi samo jedan uređaj.</p>
-      <p class="hint">${icon('scale')} Pametna vaga upisuje masu u Zdravlje? Isto tako napravi prečicu sa <b>Find Health Samples → Weight</b> (Limit 1, Sort by Start Date, Latest First) i na link dodaj <b>&amp;kg=</b> pa promenljivu.</p>
+      <p class="hint">${icon('scale')} Pametna vaga upisuje masu u Zdravlje? Isto tako napravi prečicu sa <b>Find Health Samples → Weight</b> (Limit 1, Sort by Start Date, Latest First) i u JSON dodaj polje Number sa ključem <b>kg</b>.</p>
       <button class="btn ghost danger-t block" data-act="new">${icon('refresh')} Napravi novi ključ (stari link prestaje da radi)</button>`,
     async onAction(a, el, e, api) {
       if (a === 'copy') {
